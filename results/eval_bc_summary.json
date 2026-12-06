@@ -1,0 +1,79 @@
+{
+  "scenarios": 200,
+  "first_seed": 10000,
+  "model": "models/bc_patriot.zip",
+  "summaries": [
+    {
+      "policy": "random",
+      "episodes": 200,
+      "hits": 0,
+      "hit_rate": 0.0,
+      "hit_rate_ci95": [
+        0.0,
+        0.018846005918320894
+      ],
+      "median_min_range_all": 4940.336490795726,
+      "median_min_range_hits": NaN,
+      "p95_min_range_all": 8804.256724548968,
+      "max_min_range": 11061.169348985719,
+      "mean_return": -32.66299490483175,
+      "mean_steps": 277.305,
+      "termination_reasons": {
+        "hit": 0,
+        "missile_ground": 0,
+        "target_ground": 200,
+        "timeout": 0
+      }
+    },
+    {
+      "policy": "pronav",
+      "episodes": 200,
+      "hits": 192,
+      "hit_rate": 0.96,
+      "hit_rate_ci95": [
+        0.9230670617058012,
+        0.9795946128493436
+      ],
+      "median_min_range_all": 0.00412977946971238,
+      "median_min_range_hits": 0.004032842192302563,
+      "p95_min_range_all": 14.368666140563803,
+      "max_min_range": 7087.1472786946,
+      "mean_return": 384.6704275250611,
+      "mean_steps": 206.5,
+      "termination_reasons": {
+        "hit": 192,
+        "missile_ground": 8,
+        "target_ground": 0,
+        "timeout": 0
+      }
+    },
+    {
+      "policy": "learned",
+      "episodes": 200,
+      "hits": 164,
+      "hit_rate": 0.82,
+      "hit_rate_ci95": [
+        0.7608840628376157,
+        0.8670544933746589
+      ],
+      "median_min_range_all": 4.754696828414808,
+      "median_min_range_hits": 3.584306999202618,
+      "p95_min_range_all": 59.499682718062445,
+      "max_min_range": 6491.473352641663,
+      "mean_return": 332.33338759988663,
+      "mean_steps": 214.75,
+      "termination_reasons": {
+        "hit": 164,
+        "missile_ground": 8,
+        "target_ground": 28,
+        "timeout": 0
+      }
+    }
+  ],
+  "paired_learned_vs_pronav": {
+    "both_hit": 164,
+    "only_learned": 0,
+    "only_pronav": 28,
+    "neither": 8
+  }
+}

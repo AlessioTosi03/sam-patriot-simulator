@@ -1,0 +1,37 @@
+{
+  "bc_episodes": 300,
+  "bc_hit_rate": 0.85,
+  "iterations": 3,
+  "rollout_episodes": 100,
+  "best_hit_rate": 0.97,
+  "history": [
+    {
+      "iteration": 0,
+      "stage": "bc",
+      "dataset": 63961,
+      "hit_rate": 0.85,
+      "mse": 7.672224537684451e-05
+    },
+    {
+      "iteration": 1,
+      "stage": "dagger",
+      "dataset": 86582,
+      "hit_rate": 0.97,
+      "mse": 0.0011586514687159455
+    },
+    {
+      "iteration": 2,
+      "stage": "dagger",
+      "dataset": 107256,
+      "hit_rate": 0.97,
+      "mse": 0.0005268508423913738
+    },
+    {
+      "iteration": 3,
+      "stage": "dagger",
+      "dataset": 128016,
+      "hit_rate": 0.97,
+      "mse": 0.00026399993981754486
+    }
+  ]
+}

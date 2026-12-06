@@ -1,9 +1,20 @@
-patriot_sim/
-├── main.py              # Orchestrates simulation loops & run options
-├── environment.py       # Physics constants, time step (dt), 3D space
-├── target.py            # Incoming threat dynamics + DTMC maneuver generator
-├── interceptor.py      # Patriot flight dynamics (LTI state space representation)
-├── observer.py          # Luenberger Observer / Kalman Filter for target tracking
-├── guidance.py          # ProNav & LTI State Feedback controllers
-├── vv_engine.py         # V&V suite: Reachability, Lyapunov, Monte Carlo runs
-└── visualization.py    # 3D Matplotlib animation & V&V performance plots
+run.py / run.cmd             # single launcher (works from any directory)
+
+patriot/
+├── cli.py                   # command dispatch
+├── sim/
+│   ├── environment.py       # LTI dynamics, target generation, ProNav simulation
+│   ├── guidance.py          # LOS kinematics and ProNav law
+│   ├── visualization.py     # 3D Matplotlib animation
+│   └── demo.py              # ProNav demo entry point
+├── rl/
+│   ├── env.py               # Gymnasium environment (PatriotInterception-v0)
+│   ├── train_dagger.py      # DAgger training pipeline
+│   └── evaluate_rl.py       # Paired evaluation (Random / ProNav / learned)
+└── vv/
+    └── engine.py            # Reachability, stability, Monte Carlo
+
+tests/                       # unit, conformance and consistency tests
+models/                      # trained policies
+results/                     # evaluation outputs
+research/                    # design notes and the Gymnasium/RL log

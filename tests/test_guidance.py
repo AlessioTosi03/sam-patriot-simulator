@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from guidance import compute_los, compute_pronav_acceleration
+from patriot.sim.guidance import compute_los, compute_pronav_acceleration
 
 
 class TestGuidance(unittest.TestCase):
@@ -42,7 +42,7 @@ class TestGuidance(unittest.TestCase):
 
     def test_interception_simulation(self):
         """Verifies 3D closed-loop interception achieves miss distance within kill radius."""
-        from environment import simulate_interception
+        from patriot.sim.environment import simulate_interception
 
         target_x0 = np.array([10000.0, 5000.0, 5000.0, -400.0, -200.0, -100.0])
         missile_x0 = np.array([0.0, 0.0, 0.0, 300.0, 200.0, 500.0])

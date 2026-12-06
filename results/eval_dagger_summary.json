@@ -1,0 +1,79 @@
+{
+  "scenarios": 200,
+  "first_seed": 10000,
+  "model": "models/dagger_patriot.zip",
+  "summaries": [
+    {
+      "policy": "random",
+      "episodes": 200,
+      "hits": 0,
+      "hit_rate": 0.0,
+      "hit_rate_ci95": [
+        0.0,
+        0.018846005918320894
+      ],
+      "median_min_range_all": 4940.336490795726,
+      "median_min_range_hits": NaN,
+      "p95_min_range_all": 8804.256724548968,
+      "max_min_range": 11061.169348985719,
+      "mean_return": -32.66299490483175,
+      "mean_steps": 277.305,
+      "termination_reasons": {
+        "hit": 0,
+        "missile_ground": 0,
+        "target_ground": 200,
+        "timeout": 0
+      }
+    },
+    {
+      "policy": "pronav",
+      "episodes": 200,
+      "hits": 192,
+      "hit_rate": 0.96,
+      "hit_rate_ci95": [
+        0.9230670617058012,
+        0.9795946128493436
+      ],
+      "median_min_range_all": 0.00412977946971238,
+      "median_min_range_hits": 0.004032842192302563,
+      "p95_min_range_all": 14.368666140563803,
+      "max_min_range": 7087.1472786946,
+      "mean_return": 384.6704275250611,
+      "mean_steps": 206.5,
+      "termination_reasons": {
+        "hit": 192,
+        "missile_ground": 8,
+        "target_ground": 0,
+        "timeout": 0
+      }
+    },
+    {
+      "policy": "learned",
+      "episodes": 200,
+      "hits": 192,
+      "hit_rate": 0.96,
+      "hit_rate_ci95": [
+        0.9230670617058012,
+        0.9795946128493436
+      ],
+      "median_min_range_all": 0.04344743010726759,
+      "median_min_range_hits": 0.03960549636521679,
+      "p95_min_range_all": 11.731236671258658,
+      "max_min_range": 7117.283336911927,
+      "mean_return": 384.7526603705501,
+      "mean_steps": 205.76,
+      "termination_reasons": {
+        "hit": 192,
+        "missile_ground": 8,
+        "target_ground": 0,
+        "timeout": 0
+      }
+    }
+  ],
+  "paired_learned_vs_pronav": {
+    "both_hit": 192,
+    "only_learned": 0,
+    "only_pronav": 0,
+    "neither": 8
+  }
+}

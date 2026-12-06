@@ -1,0 +1,7 @@
+gymnasium>=1.0
+numpy>=1.26
+matplotlib>=3.8
+stable-baselines3>=2.9
+
+# PyTorch (CPU-only, recommended on Windows without CUDA):
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu

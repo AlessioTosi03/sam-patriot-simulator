@@ -1,6 +1,6 @@
 import numpy as np
-from environment import simulate_interception, generate_random_target
-from visualization import animate_trajectory
+from .environment import simulate_interception, generate_random_target
+from .visualization import animate_trajectory
 
 
 def run():

@@ -1,14 +1,14 @@
 """
-vv_engine.py - Verification & Validation Engine for SAM Patriot Simulator.
+engine.py - Verification & Validation Engine for SAM Patriot Simulator.
 
-Implements the formal checks from System & Control Theory (Prof. Tronci):
+Implements formal system and control checks:
 1. LTI Discrete-Time Structural Analysis (Reachability, Eigenvalues, Stability).
 2. Empirical Monte Carlo Campaign (Success rate, Miss Distance statistics).
 """
 
 import numpy as np
 import time
-from environment import get_lti_matrices, simulate_interception
+from patriot.sim.environment import get_lti_matrices, simulate_interception
 
 
 def check_reachability(A: np.ndarray, B: np.ndarray) -> tuple[int, bool, np.ndarray]:
@@ -102,7 +102,7 @@ def run_monte_carlo_validation(
 def run_full_vv_suite(num_monte_carlo: int = 50):
     """
     Executes the complete V&V suite and prints a formatted report
-    suitable for academic presentation and project examination.
+    suitable for a formal verification report.
     """
     print("=" * 70)
     print("VERIFICA E VALIDAZIONE DEI SISTEMI INTELLIGENTI - PATRIOT SAM ENGINE")
@@ -151,4 +151,12 @@ def run_full_vv_suite(num_monte_carlo: int = 50):
 
 
 if __name__ == '__main__':
-    run_full_vv_suite(num_monte_carlo=50)
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Verification & Validation report for the Patriot simulator"
+    )
+    parser.add_argument("--monte-carlo", type=int, default=50,
+                        help="Number of Monte Carlo runs (default: 50)")
+    args = parser.parse_args()
+    run_full_vv_suite(num_monte_carlo=args.monte_carlo)
