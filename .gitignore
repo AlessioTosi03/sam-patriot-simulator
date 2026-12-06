@@ -1,4 +1,22 @@
-*.pyc
+# Python
 __pycache__/
-models/_smoke/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Test / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Throwaway runs (keep models/ and results/ artifacts tracked)
+models/_smoke*
+results/_smoke*
 results/_diag*
