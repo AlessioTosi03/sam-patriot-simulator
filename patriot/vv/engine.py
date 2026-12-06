@@ -8,7 +8,10 @@ Implements formal system and control checks:
 
 import numpy as np
 import time
-from patriot.sim.environment import get_lti_matrices, simulate_interception
+from pathlib import Path
+
+from patriot.sim.environment import get_lti_matrices
+from patriot.rl.env import PatriotInterceptionEnv
 
 
 def check_reachability(A: np.ndarray, B: np.ndarray) -> tuple[int, bool, np.ndarray]:
@@ -49,15 +52,29 @@ def run_monte_carlo_validation(
     num_runs: int = 50,
     kill_radius: float = 15.0,
     dt: float = 0.05,
-    N: float = 4.0,
-    verbose: bool = True
+    verbose: bool = True,
+    model_path: str | Path | None = None,
 ) -> dict:
     """
-    Runs a batch of Monte Carlo simulations to statistically validate
-    the interceptor guidance system against randomized ballistic threats.
+    Runs a batch of Monte Carlo simulations with the shipped learned controller
+    to statistically validate the interceptor against randomized threats.
     """
+    from stable_baselines3 import PPO
+
+    if model_path is None:
+        model_path = Path(__file__).resolve().parents[2] / "models" / "dagger_patriot.zip"
+    model_path = Path(model_path)
+    if not model_path.exists():
+        raise FileNotFoundError(
+            f"Learned model not found: {model_path}. Run `python run.py train` first."
+        )
+
     if verbose:
         print(f"\n[V&V] Running Monte Carlo Campaign ({num_runs} simulations)...")
+        print(f"  > Policy: learned controller ({model_path.name})")
+
+    model = PPO.load(str(model_path), device="cpu")
+    env = PatriotInterceptionEnv(dt=dt, kill_radius=kill_radius)
 
     start_time = time.time()
 
@@ -66,18 +83,22 @@ def run_monte_carlo_validation(
     flight_times = []
 
     for i in range(num_runs):
-        m_traj, t_traj, los_hist, intercepted, min_miss = simulate_interception(
-            dt=dt,
-            N=N,
-            kill_radius=kill_radius
-        )
-        miss_distances.append(min_miss)
-        intercepted_flags.append(intercepted)
-        flight_times.append(len(m_traj) * dt)
+        obs, _ = env.reset(seed=i)
+        done = False
+        info = {}
+        while not done:
+            action, _ = model.predict(obs, deterministic=True)
+            obs, _, terminated, truncated, info = env.step(action)
+            done = terminated or truncated
+
+        miss_distances.append(float(info["min_range"]))
+        intercepted_flags.append(bool(info["hit"]))
+        flight_times.append(float(info["step"]) * dt)
 
         if verbose and (i + 1) % 10 == 0:
             print(f"  > Completed {i + 1}/{num_runs} runs...")
 
+    env.close()
     elapsed = time.time() - start_time
 
     miss_arr = np.array(miss_distances)
@@ -85,6 +106,7 @@ def run_monte_carlo_validation(
 
     results = {
         "num_runs": num_runs,
+        "model": str(model_path),
         "elapsed_seconds": elapsed,
         "success_rate": success_rate,
         "intercepted_count": sum(intercepted_flags),
@@ -141,6 +163,7 @@ def run_full_vv_suite(num_monte_carlo: int = 50):
     print("REPORT CONCLUSIVO DI VERIFICA E VALIDAZIONE (V&V)")
     print("=" * 70)
     print(f"Numero di simulazioni testate:    {mc['num_runs']}")
+    print(f"Modello appreso:                  {Path(mc['model']).name}")
     print(f"Tempo di esecuzione:              {mc['elapsed_seconds']:.2f} s ({mc['elapsed_seconds']/mc['num_runs']*1000:.1f} ms/run)")
     print(f"Tasso di Successo (Intercettati):  {mc['success_rate']:.1f}% ({mc['intercepted_count']}/{mc['num_runs']})")
     print(f"Miss Distance Media:              {mc['mean_miss_distance']:.2f} m (± {mc['std_miss_distance']:.2f} m)")

@@ -3,10 +3,10 @@ import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 from matplotlib.widgets import Button
 
-from .environment import simulate_interception
 
-
-def animate_trajectory(trajectory, target_trajectory=None, interval=30, title='Patriot Engine: Proximity Scaling & Dynamic Glow'):
+def animate_trajectory(trajectory, target_trajectory=None, interval=30,
+                       title='Patriot Engine: Proximity Scaling & Dynamic Glow',
+                       replay_fn=None):
     current_trajectory = trajectory
     current_target_trajectory = target_trajectory
     steps = int(current_trajectory.shape[0])
@@ -133,12 +133,12 @@ def animate_trajectory(trajectory, target_trajectory=None, interval=30, title='P
 
     def _restart_simulation(_event):
         nonlocal current_trajectory, current_target_trajectory, steps
-        m_traj, t_traj, _, intercepted, min_miss = simulate_interception()
-        current_trajectory = m_traj
-        current_target_trajectory = t_traj
-        steps = int(current_trajectory.shape[0])
-        _update_bounds(current_trajectory, current_target_trajectory)
-        ax.set_title(f"Patriot SAM: ProNav Interception (Miss Distance: {min_miss:.1f} m)", color='white', fontsize=12)
+        new_title = title
+        if replay_fn is not None:
+            current_trajectory, current_target_trajectory, new_title = replay_fn()
+            steps = int(current_trajectory.shape[0])
+            _update_bounds(current_trajectory, current_target_trajectory)
+        ax.set_title(new_title, color='white', fontsize=12)
         frame_state["frame"] = 0
         ani.frame_seq = ani.new_frame_seq()
         fig.canvas.draw_idle()

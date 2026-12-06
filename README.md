@@ -1,6 +1,6 @@
 # sam-patriot-simulator
 My 3D interception simulator for a Patriot-style surface-to-air missile, with
-classical ProNav and learned guidance, plus a verification & validation suite.
+learned guidance and a verification & validation suite.
 
 ## Setup
 ```bash
@@ -11,8 +11,8 @@ pip install torch --index-url https://download.pytorch.org/whl/cpu   # CPU only
 ## Quick start
 ```bash
 python run.py all        # conformance + V&V + tests (fast)
-python run.py sim        # 3D ProNav demo
-python run.py env        # Gymnasium conformance + ProNav baseline
+python run.py sim        # 3D learned-guidance demo
+python run.py env        # Gymnasium conformance + learned baseline
 python run.py vv         # V&V report
 python run.py train      # DAgger training
 python run.py eval       # paired evaluation
@@ -31,12 +31,12 @@ python run.py vv --monte-carlo 200
 
 ## Layout
 ```
-patriot/sim/        physics, guidance, 3D visualization
+patriot/sim/        physics, LOS kinematics, 3D visualization
 patriot/rl/         Gymnasium environment, DAgger training, evaluation
 patriot/vv/         verification & validation engine
 patriot/cli.py      single command-line entry point
 run.py / run.cmd    launchers (work from any directory)
-tests/              unit, conformance and consistency tests
+tests/              unit, conformance and learned-policy tests
 models/             trained policies
 results/            evaluation outputs (CSV, JSON, PNG)
 research/           design notes and the Gymnasium/RL log
@@ -47,27 +47,29 @@ Each package directory has an `__init__.py` (package marker) so that imports lik
 `__main__.py`: `run.py` / `run.cmd` are the only entry points.
 
 ## Components
-- `patriot/sim/environment.py` — discrete-time LTI dynamics `x(k+1) = A x(k) + B u(k)`, ballistic target generator, closed-loop ProNav simulation with sub-step closest-approach detection.
-- `patriot/sim/guidance.py` — 3D Line-of-Sight kinematics and Proportional Navigation law.
+- `patriot/sim/environment.py` — discrete-time LTI dynamics `x(k+1) = A x(k) + B u(k)`, ballistic target generator, sub-step closest-approach detection.
+- `patriot/sim/guidance.py` — 3D Line-of-Sight kinematics.
 - `patriot/sim/visualization.py` — 3D Matplotlib animation.
-- `patriot/sim/demo.py` — ProNav interception demo with animation.
+- `patriot/sim/demo.py` — learned-guidance demo with animation.
 - `patriot/rl/env.py` — Gymnasium environment (`PatriotInterception-v0`):
   - **Observation (12 dims)**: relative position, relative velocity, closing velocity, LOS angular rate, own altitude and vertical speed (INS).
   - **Action (3 dims)**: normalized 3D acceleration in `[-1, 1]^3`, scaled to ±30 G.
   - **Reward**: closing + bounded collision-course alignment shaping, +300 intercept, −200 missile ground, −50/−150 target ground (proportional to the miss distance).
-- `patriot/vv/engine.py` — V&V: reachability/stability analysis + Monte Carlo campaign.
-- `patriot/rl/train_dagger.py` — DAgger: student rollouts labelled by ProNav, dataset aggregation and actor retraining.
-- `patriot/rl/evaluate_rl.py` — paired comparison on identical scenarios (Random / ProNav / learned).
-- `tests/test_guidance.py`, `tests/test_env.py` — unit, conformance and consistency tests.
+- `patriot/vv/engine.py` — V&V: reachability/stability analysis + Monte Carlo campaign with the learned controller.
+- `patriot/rl/train_dagger.py` — DAgger: student rollouts labelled by a reference guidance law, dataset aggregation and actor retraining.
+- `patriot/rl/evaluate_rl.py` — paired comparison on identical scenarios (Random / learned).
+- `tests/test_guidance.py`, `tests/test_env.py`, `tests/test_model.py` — kinematics, conformance and learned-policy tests.
 - `research/Gymnasium and RL.md` — technical log of the Gymnasium + RL work (design, experiments, results, failure analysis).
 
 ## Learned guidance
-The learned controller is trained by imitation of the ProNav expert.
+The learned controller is trained by imitation of a reference guidance law used
+only as an offline teacher. The teacher is not exposed as a runtime policy: the
+only guidance shipped for execution is the learned controller.
 
 Plain behavior cloning (BC) suffers from **distribution shift**: the student drifts
 into states the expert never visited, and its errors compound. DAgger fixes this by
-letting the **student** fly, asking ProNav for the correct action on the states the
-student actually visits, aggregating the dataset and retraining the actor.
+letting the **student** fly, asking the expert for the correct action on the states
+the student actually visits, aggregating the dataset and retraining the actor.
 
 ```bash
 python run.py train --iterations 3 --rollout-episodes 100
@@ -81,15 +83,12 @@ to 97%. The best checkpoint is shipped (`models/dagger_patriot.zip`).
 | Policy | Hit rate | 95% CI | Mean return |
 |---|---|---|---|
 | Random | 0.0% (0/200) | [0.0, 1.9]% | −32.7 |
-| ProNav | 96.0% (192/200) | [92.3, 98.0]% | 384.7 |
 | BC (initial stage) | 82.0% (164/200) | [76.1, 86.7]% | 332.3 |
 | **DAgger** | **96.0%** (192/200) | [92.3, 98.0]% | 384.8 |
 
-Paired DAgger vs ProNav: both hit 192 scenarios, both miss 8, and there is no scenario
-where one wins. The learned controller reproduces the classical law; it does not exceed
-it. BC alone loses 28 scenarios, which is exactly the distribution-shift error fixed by
-DAgger. The BC model and its evaluation are kept in `models/bc_patriot.zip` and
-`results/eval_bc.*` as the comparison baseline.
+DAgger matches the reference teacher (192/200). BC alone loses 28 scenarios, which is
+exactly the distribution-shift error fixed by DAgger. The BC model and its evaluation
+are kept in `models/bc_patriot.zip` and `results/eval_bc.*` as the comparison baseline.
 
 ### Note on the reward
 An earlier version of the reward applied the alignment penalty at every step. This made

@@ -34,11 +34,11 @@ def _run_tests() -> int:
 
 MENU_OPTIONS = [
     ("Sanity check: env + V&V + tests", "all"),
-    ("Simulation demo (3D animation)", "sim"),
-    ("Gymnasium conformance + ProNav baseline", "env"),
+    ("Learned guidance demo (3D animation)", "sim"),
+    ("Gymnasium conformance + learned baseline", "env"),
     ("V&V report", "vv"),
     ("Train the DAgger controller", "train"),
-    ("Evaluate Random / ProNav / learned", "eval"),
+    ("Evaluate Random / learned", "eval"),
     ("Run unit tests", "test"),
 ]
 
@@ -105,13 +105,13 @@ def main() -> int:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("sim", help="ProNav interception demo with 3D animation")
-    sub.add_parser("env", help="Gymnasium conformance check + ProNav baseline")
+    sub.add_parser("sim", help="Learned guidance demo with 3D animation")
+    sub.add_parser("env", help="Gymnasium conformance check + learned baseline")
     vv = sub.add_parser("vv", help="V&V report (LTI analysis + Monte Carlo)")
     vv.add_argument("--monte-carlo", type=int, default=50,
                     help="Number of Monte Carlo runs (default: 50)")
     train = sub.add_parser("train", help="Train the DAgger controller", add_help=False)
-    evaluate = sub.add_parser("eval", help="Paired Random / ProNav / learned evaluation",
+    evaluate = sub.add_parser("eval", help="Paired Random / learned evaluation",
                               add_help=False)
     sub.add_parser("test", help="Run the unit and conformance tests")
     sub.add_parser("all", help="Run env + vv + test (fast sanity pipeline)")

@@ -1,5 +1,5 @@
 """
-evaluate_rl.py - Paired evaluation: Random vs Classical ProNav vs learned policy.
+evaluate_rl.py - Paired evaluation: Random vs learned policy.
 
 All policies are evaluated on exactly the same scenarios (same reset seeds),
 so the comparison is fair and suitable for the V&V report.
@@ -16,7 +16,6 @@ from pathlib import Path
 import gymnasium as gym
 import numpy as np
 
-from patriot.sim.guidance import compute_pronav_acceleration
 from patriot.rl.env import ENV_ID
 
 
@@ -55,20 +54,6 @@ def run_episode(env, action_fn, seed: int) -> dict:
 def make_random_policy():
     def _policy(env, obs):
         return env.action_space.sample()
-    return _policy
-
-
-def make_pronav_policy(N: float = 4.0):
-    def _policy(env, obs):
-        unwrapped = env.unwrapped
-        a_cmd, _ = compute_pronav_acceleration(
-            unwrapped.target_state,
-            unwrapped.missile_state,
-            N=N,
-            max_accel=unwrapped.max_accel,
-            include_gravity=False,  # the env adds gravity trim
-        )
-        return np.clip(a_cmd / unwrapped.max_accel, -1.0, 1.0)
     return _policy
 
 
@@ -170,10 +155,10 @@ def save_plot(summaries, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fig, ax = plt.subplots(figsize=(7, 4))
     bars = ax.bar(labels, rates, yerr=errors, capsize=6,
-                  color=["#b0b0b0", "#1f77b4", "#d62728"])
+                  color=["#b0b0b0", "#1f77b4"])
     ax.set_ylabel("Hit rate (%)")
     ax.set_ylim(0, 105)
-    ax.set_title("Patriot interception: classical vs learned guidance")
+    ax.set_title("Patriot interception: random vs learned guidance")
     ax.grid(axis="y", alpha=0.3)
     for bar, rate in zip(bars, rates):
         ax.text(bar.get_x() + bar.get_width() / 2, rate + 2,
@@ -185,7 +170,7 @@ def save_plot(summaries, path: Path) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Evaluate Random / ProNav / learned policy on identical scenarios")
+    parser = argparse.ArgumentParser(description="Evaluate Random / learned policy on identical scenarios")
     parser.add_argument("--model", type=str, default="models/dagger_patriot.zip")
     parser.add_argument("--episodes", type=int, default=200)
     parser.add_argument("--seed", type=int, default=10_000,
@@ -202,7 +187,6 @@ def main() -> None:
     env = gym.make(ENV_ID)
     policies = {
         "random": make_random_policy(),
-        "pronav": make_pronav_policy(),
         "learned": make_rl_policy(model),
     }
 
@@ -217,7 +201,7 @@ def main() -> None:
         results[label] = [run_episode(env, policy, s) for s in seeds]
 
     summaries = [summarize(results[label], label) for label in policies]
-    comparison = paired_table(results, "learned", "pronav")
+    comparison = paired_table(results, "learned", "random")
 
     save_csv(results, Path(args.out))
     if not args.no_plot:
@@ -228,7 +212,7 @@ def main() -> None:
         "first_seed": args.seed,
         "model": args.model,
         "summaries": summaries,
-        "paired_learned_vs_pronav": comparison,
+        "paired_learned_vs_random": comparison,
     }
     json_path = Path(args.json)
     json_path.parent.mkdir(parents=True, exist_ok=True)

@@ -1,4 +1,4 @@
 [ PHASE 1: Core MVP ] ────> [ PHASE 2: Advanced V&V ] ────> [ PHASE 3: Full Scale ]
    • Basic 3D Dynamics         • Full EKF vs Observer           • 3D Real-time GUI (PyQt/OpenGL)
-   • Linear ProNav / Feedback  • Markov Maneuver Heatmaps       • Multi-Target / Swarm Defense
+   • Learned guidance / Feedback  • Markov Maneuver Heatmaps    • Multi-Target / Swarm Defense
    • Stability & Reachability  • Actuator Saturation            • Non-linear Aerodynamics

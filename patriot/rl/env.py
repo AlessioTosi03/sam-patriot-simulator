@@ -7,9 +7,8 @@ Standard Gymnasium wrapper (Farama Foundation) exposing:
 - Action Space ("Control"): Continuous 3D acceleration command
   u(k) = [ax, ay, az], normalized to [-1, 1]^3 and scaled to +-max_accel.
 
-The environment is a faithful wrapper of the same LTI dynamics used by the
-classical ProNav simulator (patriot.sim.environment.simulate_interception), so that the
-ProNav baseline and the RL agent can be compared on identical scenarios.
+The environment uses the same discrete-time LTI dynamics as the rest of the
+project, so that training, evaluation and V&V share identical scenarios.
 """
 
 import gymnasium as gym
@@ -22,7 +21,7 @@ from patriot.sim.environment import (
     get_lti_matrices,
     initial_missile_state,
 )
-from patriot.sim.guidance import compute_los, compute_pronav_acceleration
+from patriot.sim.guidance import compute_los
 
 ENV_ID = "PatriotInterception-v0"
 
@@ -151,7 +150,6 @@ class PatriotInterceptionEnv(gym.Env):
         )
 
         # 2. Orient initial missile launcher towards target azimuth
-        #    (same helper used by the classical ProNav simulator)
         self.missile_state = initial_missile_state(self.target_state)
 
         self.current_step = 0
@@ -283,6 +281,8 @@ if ENV_ID not in gym.registry:
 
 
 if __name__ == '__main__':
+    from pathlib import Path
+
     from gymnasium.utils.env_checker import check_env
 
     print("Checking Gymnasium Environment conformance...")
@@ -290,7 +290,12 @@ if __name__ == '__main__':
     check_env(env.unwrapped)
     print("Environment adheres strictly to Gymnasium standard!\n")
 
-    print("Baseline benchmark: classical ProNav inside the Gymnasium environment")
+    from stable_baselines3 import PPO
+
+    model_path = Path(__file__).resolve().parents[2] / "models" / "dagger_patriot.zip"
+    print(f"Baseline benchmark: learned controller ({model_path.name})")
+    model = PPO.load(str(model_path), device="cpu")
+
     n_episodes = 10
     hits, returns, misses, steps_used = [], [], [], []
 
@@ -300,16 +305,7 @@ if __name__ == '__main__':
         terminated = truncated = False
 
         while not (terminated or truncated):
-            # Convert ProNav acceleration to normalized action [-1, 1]
-            a_cmd, _ = compute_pronav_acceleration(
-                env.unwrapped.target_state,
-                env.unwrapped.missile_state,
-                N=4.0,
-                max_accel=env.unwrapped.max_accel,
-                include_gravity=False  # Environment handles gravity compensation
-            )
-            action = np.clip(a_cmd / env.unwrapped.max_accel, -1.0, 1.0)
-
+            action, _ = model.predict(obs, deterministic=True)
             obs, reward, terminated, truncated, info = env.step(action)
             total_reward += reward
 
@@ -323,8 +319,9 @@ if __name__ == '__main__':
         )
 
     print("-" * 70)
-    print(f"Success rate (ProNav baseline): {100.0 * np.mean(hits):.1f}% "
+    print(f"Success rate (learned baseline): {100.0 * np.mean(hits):.1f}% "
           f"({sum(hits)}/{n_episodes})")
-    print(f"Mean return:                   {np.mean(returns):.2f}")
-    print(f"Mean flight time:              {np.mean(steps_used) * env.unwrapped.dt:.2f} s")
+    print(f"Mean return:                    {np.mean(returns):.2f}")
+    print(f"Mean flight time:               {np.mean(steps_used) * env.unwrapped.dt:.2f} s")
     print("=" * 70)
+    env.close()

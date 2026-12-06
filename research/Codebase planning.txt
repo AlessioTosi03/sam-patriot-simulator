@@ -3,18 +3,18 @@ run.py / run.cmd             # single launcher (works from any directory)
 patriot/
 ├── cli.py                   # command dispatch
 ├── sim/
-│   ├── environment.py       # LTI dynamics, target generation, ProNav simulation
-│   ├── guidance.py          # LOS kinematics and ProNav law
+│   ├── environment.py       # LTI dynamics, target generation
+│   ├── guidance.py          # LOS kinematics
 │   ├── visualization.py     # 3D Matplotlib animation
-│   └── demo.py              # ProNav demo entry point
+│   └── demo.py              # learned-guidance demo entry point
 ├── rl/
 │   ├── env.py               # Gymnasium environment (PatriotInterception-v0)
 │   ├── train_dagger.py      # DAgger training pipeline
-│   └── evaluate_rl.py       # Paired evaluation (Random / ProNav / learned)
+│   └── evaluate_rl.py       # Paired evaluation (Random / learned)
 └── vv/
     └── engine.py            # Reachability, stability, Monte Carlo
 
-tests/                       # unit, conformance and consistency tests
+tests/                       # unit, conformance and learned-policy tests
 models/                      # trained policies
 results/                     # evaluation outputs
 research/                    # design notes and the Gymnasium/RL log

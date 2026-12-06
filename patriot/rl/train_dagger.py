@@ -2,11 +2,14 @@
 train_dagger.py - DAgger (Dataset Aggregation) for the Patriot interceptor.
 
 DAgger fixes the distribution shift of plain behavior cloning:
-1. Start from a BC policy trained on ProNav demonstrations.
+1. Start from a BC policy trained on expert demonstrations.
 2. Let the *student* fly, record the states it actually visits.
-3. Ask the expert (ProNav) for the correct action on those states.
+3. Ask the expert for the correct action on those states.
 4. Aggregate the new labelled states and retrain the actor.
 5. Repeat, keeping the best model on a fixed selection set.
+
+The expert is a classical proportional-navigation law used only to generate
+offline labels; it is not exposed as a runtime guidance mode.
 
 Example:
     python run.py train --iterations 3 --rollout-episodes 100
@@ -24,24 +27,30 @@ import torch.nn.functional as F
 from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv
 
-from patriot.sim.guidance import compute_pronav_acceleration
+from patriot.sim.guidance import compute_los
 from patriot.rl.env import ENV_ID, PatriotInterceptionEnv
 
 
 def expert_action(env: PatriotInterceptionEnv) -> np.ndarray:
-    """Normalized ProNav acceleration command for the current env state."""
-    a_cmd, _ = compute_pronav_acceleration(
-        env.target_state,
-        env.missile_state,
-        N=4.0,
-        max_accel=env.max_accel,
-        include_gravity=False,
-    )
+    """Normalized proportional-navigation command for the current state.
+
+    This is the offline teacher used to label demonstrations; it is not a
+    runtime policy of the project.
+    """
+    los = compute_los(env.target_state, env.missile_state)
+    if los.v_closing > 0.0 and los.range > 1.0:
+        a_cmd = 4.0 * los.v_closing * np.cross(los.omega_los, los.u_r)
+    else:
+        a_cmd = np.zeros(3)
+
+    accel_mag = float(np.linalg.norm(a_cmd))
+    if accel_mag > env.max_accel:
+        a_cmd *= env.max_accel / accel_mag
     return np.clip(a_cmd / env.max_accel, -1.0, 1.0).astype(np.float32)
 
 
 def collect_expert(n_episodes: int, seed: int, gamma: float = 0.999):
-    """Collect ProNav demonstrations and Monte-Carlo returns-to-go."""
+    """Collect expert demonstrations and Monte-Carlo returns-to-go."""
     env = PatriotInterceptionEnv()
     observations, actions, returns = [], [], []
     for episode in range(n_episodes):
@@ -176,7 +185,7 @@ def main() -> None:
         device=args.device,
     )
 
-    print(f"Collecting {args.bc_episodes} ProNav demonstrations...")
+    print(f"Collecting {args.bc_episodes} expert demonstrations...")
     obs, act, _ = collect_expert(args.bc_episodes, seed=args.seed)
     print(f"Expert dataset: {len(obs)} transitions")
 

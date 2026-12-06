@@ -26,28 +26,6 @@
       }
     },
     {
-      "policy": "pronav",
-      "episodes": 200,
-      "hits": 192,
-      "hit_rate": 0.96,
-      "hit_rate_ci95": [
-        0.9230670617058012,
-        0.9795946128493436
-      ],
-      "median_min_range_all": 0.00412977946971238,
-      "median_min_range_hits": 0.004032842192302563,
-      "p95_min_range_all": 14.368666140563803,
-      "max_min_range": 7087.1472786946,
-      "mean_return": 384.6704275250611,
-      "mean_steps": 206.5,
-      "termination_reasons": {
-        "hit": 192,
-        "missile_ground": 8,
-        "target_ground": 0,
-        "timeout": 0
-      }
-    },
-    {
       "policy": "learned",
       "episodes": 200,
       "hits": 164,
@@ -70,10 +48,10 @@
       }
     }
   ],
-  "paired_learned_vs_pronav": {
-    "both_hit": 164,
-    "only_learned": 0,
-    "only_pronav": 28,
-    "neither": 8
+  "paired_learned_vs_random": {
+    "both_hit": 0,
+    "only_learned": 164,
+    "only_random": 0,
+    "neither": 36
   }
 }

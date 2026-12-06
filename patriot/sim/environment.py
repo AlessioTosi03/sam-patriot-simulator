@@ -27,8 +27,8 @@ def initial_missile_state(target_state):
     """
     Patriot launcher state aimed at the target azimuth.
 
-    Shared by the classical simulator and the Gymnasium environment so that
-    both start every engagement from exactly the same initial condition.
+    Shared by the Gymnasium environment and the training pipeline so that
+    every engagement starts from exactly the same initial condition.
     """
     r_xy = float(np.hypot(target_state[0], target_state[1]))
     dir_x = target_state[0] / r_xy if r_xy > 1e-3 else 0.7071
@@ -86,102 +86,4 @@ def get_lti_matrices(dt: float):
     B[5, 2] = dt
 
     return A, B
-
-
-def simulate_interception(
-    missile_x0=None,
-    target_x0=None,
-    steps=1000,
-    dt=0.05,
-    N=3.5,
-    max_accel=300.0,
-    kill_radius=15.0
-):
-    """
-    Simulates closed-loop interception between Patriot missile and target
-    using discrete-time LTI state-space dynamics and ProNav guidance.
-    
-    Returns:
-        missile_traj: np.ndarray of shape (k_final, 6)
-        target_traj:  np.ndarray of shape (k_final, 6)
-        los_history:  list of LOSState for each step
-        intercepted:  bool (True if miss distance <= kill_radius)
-        min_miss_distance: float (minimum distance reached in meters)
-    """
-    from .guidance import compute_pronav_acceleration
-
-    if target_x0 is None:
-        target_x0 = generate_random_target(min_range=12000.0, max_range=18000.0, max_altitude=15000.0)
-
-    if missile_x0 is None:
-        # Orient launcher towards detected target azimuth
-        missile_x0 = initial_missile_state(target_x0)
-
-    A, B = get_lti_matrices(dt)
-
-    missile_state = missile_x0.copy()
-    target_state = target_x0.copy()
-
-    missile_traj = []
-    target_traj = []
-    los_history = []
-
-    min_miss_distance = float('inf')
-    intercepted = False
-
-    u_target = np.array([0.0, 0.0, -9.81])
-
-    for k in range(steps):
-        missile_traj.append(missile_state.copy())
-        target_traj.append(target_state.copy())
-
-        # Guidance command via ProNav
-        u_k, los_k = compute_pronav_acceleration(
-            target_state=target_state,
-            missile_state=missile_state,
-            N=N,
-            max_accel=max_accel,
-            include_gravity=True
-        )
-        los_history.append(los_k)
-
-        # Discrete-time state propagation under LTI dynamics
-        missile_next = A @ missile_state + B @ u_k
-        target_next = A @ target_state + B @ u_target
-
-        # Sub-step closest approach (continuous-time truth, not sampled)
-        d_min, t_min = closest_approach(
-            missile_state[:3], missile_next[:3],
-            target_state[:3], target_next[:3]
-        )
-        if d_min < min_miss_distance:
-            min_miss_distance = d_min
-
-        # Interpolated altitudes at the closest-approach instant: a proximity
-        # fuse cannot fire if either body is already on the ground.
-        z_target_cpa = target_state[2] + t_min * (target_next[2] - target_state[2])
-        z_missile_cpa = missile_state[2] + t_min * (missile_next[2] - missile_state[2])
-
-        if d_min <= kill_radius and z_target_cpa > 0.0 and z_missile_cpa > 0.0:
-            intercepted = True
-            break
-
-        # Target reached the ground before being intercepted
-        if target_next[2] <= 0.0:
-            break
-
-        # Missile impacted the ground: engagement is over (failed intercept)
-        if missile_next[2] <= 0.0:
-            break
-
-        missile_state = missile_next
-        target_state = target_next
-
-    return (
-        np.array(missile_traj),
-        np.array(target_traj),
-        los_history,
-        intercepted,
-        min_miss_distance
-    )
 
