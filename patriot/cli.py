@@ -7,7 +7,7 @@ command is launched from.
 
 Usage:
     python run.py all
-    python run.py sim | env | vv | train | eval | test
+    python run.py env | vv | train | eval | test
 """
 
 import argparse
@@ -34,7 +34,6 @@ def _run_tests() -> int:
 
 MENU_OPTIONS = [
     ("Sanity check: env + V&V + tests", "all"),
-    ("Learned guidance demo (3D animation)", "sim"),
     ("Gymnasium conformance + learned baseline", "env"),
     ("V&V report", "vv"),
     ("Train the DAgger controller", "train"),
@@ -53,7 +52,6 @@ def _run_command(command: str, extra=()) -> int:
     if command == "test":
         return _run_tests()
     modules = {
-        "sim": "patriot.sim.demo",
         "env": "patriot.rl.env",
         "vv": "patriot.vv.engine",
         "train": "patriot.rl.train_dagger",
@@ -105,7 +103,6 @@ def main() -> int:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("sim", help="Learned guidance demo with 3D animation")
     sub.add_parser("env", help="Gymnasium conformance check + learned baseline")
     vv = sub.add_parser("vv", help="V&V report (LTI analysis + Monte Carlo)")
     vv.add_argument("--monte-carlo", type=int, default=50,
@@ -118,10 +115,6 @@ def main() -> int:
 
     args, extra = parser.parse_known_args()
 
-    if args.command == "sim":
-        if extra:
-            parser.error(f"unrecognized arguments: {' '.join(extra)}")
-        return _run_module("patriot.sim.demo")
     if args.command == "env":
         if extra:
             parser.error(f"unrecognized arguments: {' '.join(extra)}")

@@ -1,1 +1,1 @@
-"""Physics, guidance and 3D visualization."""
+"""Physics and LOS kinematics."""

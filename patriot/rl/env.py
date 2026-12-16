@@ -11,6 +11,8 @@ The environment uses the same discrete-time LTI dynamics as the rest of the
 project, so that training, evaluation and V&V share identical scenarios.
 """
 
+from collections import deque
+
 import gymnasium as gym
 import numpy as np
 from gymnasium import spaces
@@ -28,6 +30,10 @@ ENV_ID = "PatriotInterception-v0"
 # Normalization references (keep observations O(1) for neural networks)
 R_REF = 10000.0     # 10 km for the relative position
 V_REF = 1000.0      # 1 km/s for the velocities
+
+# Observation channels [0:SENSOR_DIM] come from external measurements and are
+# subject to delay/dropout; the remaining INS channels stay current.
+SENSOR_DIM = 10
 
 # Per-dimension bounds of the observation space.
 # [R/10km (3), V_rel/1km/s (3), V_c/1km/s (1), Omega_LOS rad/s (3),
@@ -57,6 +63,8 @@ class PatriotInterceptionEnv(gym.Env):
         is_success      : alias of 'hit' (RLlib convention)
         termination_reason: 'hit' | 'missile_ground' | 'target_ground' | 'timeout'
         step            : current environment step
+        sensor_age_steps: steps since the returned measurement was taken
+        sensor_held     : True if dropout reused the last valid measurement
     """
     metadata = {"render_modes": []}
 
@@ -67,14 +75,36 @@ class PatriotInterceptionEnv(gym.Env):
         max_accel: float = 300.0,
         kill_radius: float = 15.0,
         render_mode=None,
+        delay_steps: int = 0,
+        dropout_prob: float = 0.0,
     ):
         super().__init__()
+
+        if (
+            isinstance(delay_steps, (bool, np.bool_))
+            or not isinstance(delay_steps, (int, np.integer))
+            or delay_steps < 0
+        ):
+            raise ValueError("delay_steps must be a non-negative integer.")
+        if (
+            isinstance(dropout_prob, (bool, np.bool_))
+            or not isinstance(dropout_prob, (int, float, np.integer, np.floating))
+            or not np.isfinite(dropout_prob)
+            or not 0.0 <= dropout_prob <= 1.0
+        ):
+            raise ValueError("dropout_prob must be a finite number in [0, 1].")
 
         self.dt = dt
         self.max_steps = max_steps
         self.max_accel = max_accel
         self.kill_radius = kill_radius
         self.render_mode = render_mode
+        self.delay_steps = int(delay_steps)
+        self.dropout_prob = float(dropout_prob)
+        self._observation_buffer = deque(maxlen=self.delay_steps + 1)
+        self._observation_step = deque(maxlen=self.delay_steps + 1)
+        self._last_valid_observation = None
+        self._last_valid_step = 0
 
         # Discrete-time LTI dynamics matrices: x(k+1) = A*x(k) + B*u(k)
         self.A, self.B = get_lti_matrices(self.dt)
@@ -138,6 +168,35 @@ class PatriotInterceptionEnv(gym.Env):
         # (Omega_LOS diverges as R -> 0, which would otherwise break training).
         return np.clip(obs, self.observation_space.low, self.observation_space.high)
 
+    def _apply_sensor_faults(self, obs: np.ndarray) -> tuple[np.ndarray, int, bool]:
+        """
+        Returns (observation, age_steps, held).
+
+        Delay and dropout apply only to the external measurement channels
+        [0:SENSOR_DIM]; the own-ship INS channels stay current. age_steps is how
+        many simulation steps have elapsed since the returned measurement was
+        actually taken. Holding the last value during dropout silently produces
+        arbitrarily old data, so the fault is reported through info instead of
+        being invisible to the experiment.
+        """
+        measured = obs[:SENSOR_DIM]
+        self._observation_buffer.append(measured.copy())
+        self._observation_step.append(self.current_step)
+
+        if self.dropout_prob > 0.0 and self.np_random.random() < self.dropout_prob:
+            sensor_part = self._last_valid_observation.copy()
+            age_steps = self.current_step - self._last_valid_step
+            held = True
+        else:
+            sensor_part = self._observation_buffer[0].copy()
+            delayed_step = self._observation_step[0]
+            self._last_valid_observation = sensor_part.copy()
+            self._last_valid_step = delayed_step
+            age_steps = self.current_step - delayed_step
+            held = False
+
+        return np.concatenate([sensor_part, obs[SENSOR_DIM:]]), age_steps, held
+
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
 
@@ -159,9 +218,21 @@ class PatriotInterceptionEnv(gym.Env):
         self.min_range = los.range
 
         obs = self._get_obs(los)
+        self._observation_buffer = deque(
+            (obs[:SENSOR_DIM].copy() for _ in range(self.delay_steps + 1)),
+            maxlen=self.delay_steps + 1,
+        )
+        self._observation_step = deque(
+            (0 for _ in range(self.delay_steps + 1)),
+            maxlen=self.delay_steps + 1,
+        )
+        self._last_valid_observation = obs[:SENSOR_DIM].copy()
+        self._last_valid_step = 0
         info = {
             "initial_range": los.range,
-            "target_pos": self.target_state[:3].copy()
+            "target_pos": self.target_state[:3].copy(),
+            "sensor_age_steps": 0,
+            "sensor_held": False,
         }
         return obs, info
 
@@ -256,7 +327,7 @@ class PatriotInterceptionEnv(gym.Env):
             reward -= 50.0
 
         self.prev_range = current_range
-        obs = self._get_obs(los)
+        obs, sensor_age_steps, sensor_held = self._apply_sensor_faults(self._get_obs(los))
         info = {
             "miss_distance": d_min if hit else current_range,
             "closest_approach": d_min,
@@ -264,7 +335,9 @@ class PatriotInterceptionEnv(gym.Env):
             "hit": hit,
             "is_success": hit,
             "termination_reason": termination_reason,
-            "step": self.current_step
+            "step": self.current_step,
+            "sensor_age_steps": sensor_age_steps,
+            "sensor_held": sensor_held,
         }
 
         return obs, float(reward), terminated, truncated, info

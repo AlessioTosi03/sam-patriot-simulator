@@ -11,7 +11,6 @@ pip install torch --index-url https://download.pytorch.org/whl/cpu   # CPU only
 ## Quick start
 ```bash
 python run.py all        # conformance + V&V + tests (fast)
-python run.py sim        # 3D learned-guidance demo
 python run.py env        # Gymnasium conformance + learned baseline
 python run.py vv         # V&V report
 python run.py train      # DAgger training
@@ -31,7 +30,7 @@ python run.py vv --monte-carlo 200
 
 ## Layout
 ```
-patriot/sim/        physics, LOS kinematics, 3D visualization
+patriot/sim/        physics and LOS kinematics
 patriot/rl/         Gymnasium environment, DAgger training, evaluation
 patriot/vv/         verification & validation engine
 patriot/cli.py      single command-line entry point
@@ -49,8 +48,6 @@ Each package directory has an `__init__.py` (package marker) so that imports lik
 ## Components
 - `patriot/sim/environment.py` — discrete-time LTI dynamics `x(k+1) = A x(k) + B u(k)`, ballistic target generator, sub-step closest-approach detection.
 - `patriot/sim/guidance.py` — 3D Line-of-Sight kinematics.
-- `patriot/sim/visualization.py` — 3D Matplotlib animation.
-- `patriot/sim/demo.py` — learned-guidance demo with animation.
 - `patriot/rl/env.py` — Gymnasium environment (`PatriotInterception-v0`):
   - **Observation (12 dims)**: relative position, relative velocity, closing velocity, LOS angular rate, own altitude and vertical speed (INS).
   - **Action (3 dims)**: normalized 3D acceleration in `[-1, 1]^3`, scaled to ±30 G.
@@ -103,3 +100,8 @@ The alignment term is bounded, unlike `||Omega_LOS||`, which diverges as range �
 ## Advanced
 The `run.py` launcher is a thin wrapper around the package modules; developers can
 still invoke them with `python -m ...` from the project root.
+
+For sensor-fault V&V, `PatriotInterceptionEnv(delay_steps=d, dropout_prob=p)`
+delays and holds only the measured channels `[0:10]`; INS channels stay current,
+faults are reported via `info["sensor_age_steps"]` and `info["sensor_held"]`, and
+seeded `reset()` clears the history.
