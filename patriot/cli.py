@@ -107,6 +107,14 @@ def main() -> int:
     vv = sub.add_parser("vv", help="V&V report (LTI analysis + Monte Carlo)")
     vv.add_argument("--monte-carlo", type=int, default=50,
                     help="Number of Monte Carlo runs (default: 50)")
+    vv.add_argument("--delay-steps", type=int, default=0,
+                    help="Observation delay in steps (default: 0)")
+    vv.add_argument("--dropout-prob", type=float, default=0.0,
+                    help="Observation dropout probability in [0, 1] (default: 0.0)")
+    vv.add_argument("--first-seed", type=int, default=0,
+                    help="First Monte Carlo seed (default: 0)")
+    vv.add_argument("--out", type=str, default="results/vv_summary.json",
+                    help="Summary JSON path (default: results/vv_summary.json)")
     train = sub.add_parser("train", help="Train the DAgger controller", add_help=False)
     evaluate = sub.add_parser("eval", help="Paired Random / learned evaluation",
                               add_help=False)
@@ -122,8 +130,13 @@ def main() -> int:
     if args.command == "vv":
         if extra:
             parser.error(f"unrecognized arguments: {' '.join(extra)}")
-        return _run_module("patriot.vv.engine",
-                           ["--monte-carlo", str(args.monte_carlo)])
+        return _run_module("patriot.vv.engine", [
+            "--monte-carlo", str(args.monte_carlo),
+            "--delay-steps", str(args.delay_steps),
+            "--dropout-prob", str(args.dropout_prob),
+            "--first-seed", str(args.first_seed),
+            "--out", args.out,
+        ])
     if args.command == "train":
         return _run_module("patriot.rl.train_dagger", extra)
     if args.command == "eval":

@@ -4,19 +4,36 @@ __pycache__/
 *.egg-info/
 .venv/
 venv/
+build/
+dist/
+*.egg
+
+# Tool caches
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
 
 # Editors / OS
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+Desktop.ini
+*.swp
 
-# Test / coverage
-.pytest_cache/
-.coverage
-htmlcov/
+# Local env / logs / temp
+.env
+*.log
+*.tmp
 
 # Throwaway runs (keep models/ and results/ artifacts tracked)
 models/_smoke*
 results/_smoke*
 results/_diag*
+
+# Local notes
+docs/
+research/_*_tmp.md

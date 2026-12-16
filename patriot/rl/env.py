@@ -80,19 +80,10 @@ class PatriotInterceptionEnv(gym.Env):
     ):
         super().__init__()
 
-        if (
-            isinstance(delay_steps, (bool, np.bool_))
-            or not isinstance(delay_steps, (int, np.integer))
-            or delay_steps < 0
-        ):
+        if isinstance(delay_steps, bool) or not isinstance(delay_steps, int) or delay_steps < 0:
             raise ValueError("delay_steps must be a non-negative integer.")
-        if (
-            isinstance(dropout_prob, (bool, np.bool_))
-            or not isinstance(dropout_prob, (int, float, np.integer, np.floating))
-            or not np.isfinite(dropout_prob)
-            or not 0.0 <= dropout_prob <= 1.0
-        ):
-            raise ValueError("dropout_prob must be a finite number in [0, 1].")
+        if not 0.0 <= dropout_prob <= 1.0:
+            raise ValueError("dropout_prob must be in [0, 1].")
 
         self.dt = dt
         self.max_steps = max_steps
@@ -101,10 +92,8 @@ class PatriotInterceptionEnv(gym.Env):
         self.render_mode = render_mode
         self.delay_steps = int(delay_steps)
         self.dropout_prob = float(dropout_prob)
-        self._observation_buffer = deque(maxlen=self.delay_steps + 1)
-        self._observation_step = deque(maxlen=self.delay_steps + 1)
-        self._last_valid_observation = None
-        self._last_valid_step = 0
+        self._sensor_history = deque(maxlen=self.delay_steps + 1)
+        self._last_valid = None
 
         # Discrete-time LTI dynamics matrices: x(k+1) = A*x(k) + B*u(k)
         self.A, self.B = get_lti_matrices(self.dt)
@@ -169,32 +158,19 @@ class PatriotInterceptionEnv(gym.Env):
         return np.clip(obs, self.observation_space.low, self.observation_space.high)
 
     def _apply_sensor_faults(self, obs: np.ndarray) -> tuple[np.ndarray, int, bool]:
-        """
-        Returns (observation, age_steps, held).
-
-        Delay and dropout apply only to the external measurement channels
-        [0:SENSOR_DIM]; the own-ship INS channels stay current. age_steps is how
-        many simulation steps have elapsed since the returned measurement was
-        actually taken. Holding the last value during dropout silently produces
-        arbitrarily old data, so the fault is reported through info instead of
-        being invisible to the experiment.
-        """
-        measured = obs[:SENSOR_DIM]
-        self._observation_buffer.append(measured.copy())
-        self._observation_step.append(self.current_step)
+        """Apply delay/dropout to measured channels [0:SENSOR_DIM]; INS channels stay current."""
+        self._sensor_history.append((self.current_step, obs[:SENSOR_DIM].copy()))
 
         if self.dropout_prob > 0.0 and self.np_random.random() < self.dropout_prob:
-            sensor_part = self._last_valid_observation.copy()
-            age_steps = self.current_step - self._last_valid_step
+            delayed_step, sensor_part = self._last_valid
             held = True
         else:
-            sensor_part = self._observation_buffer[0].copy()
-            delayed_step = self._observation_step[0]
-            self._last_valid_observation = sensor_part.copy()
-            self._last_valid_step = delayed_step
-            age_steps = self.current_step - delayed_step
+            delayed_step, sensor_part = self._sensor_history[0]
+            sensor_part = sensor_part.copy()
+            self._last_valid = (delayed_step, sensor_part.copy())
             held = False
 
+        age_steps = self.current_step - delayed_step
         return np.concatenate([sensor_part, obs[SENSOR_DIM:]]), age_steps, held
 
     def reset(self, seed=None, options=None):
@@ -218,16 +194,12 @@ class PatriotInterceptionEnv(gym.Env):
         self.min_range = los.range
 
         obs = self._get_obs(los)
-        self._observation_buffer = deque(
-            (obs[:SENSOR_DIM].copy() for _ in range(self.delay_steps + 1)),
+        measured = obs[:SENSOR_DIM].copy()
+        self._sensor_history = deque(
+            [(0, measured)] * (self.delay_steps + 1),
             maxlen=self.delay_steps + 1,
         )
-        self._observation_step = deque(
-            (0 for _ in range(self.delay_steps + 1)),
-            maxlen=self.delay_steps + 1,
-        )
-        self._last_valid_observation = obs[:SENSOR_DIM].copy()
-        self._last_valid_step = 0
+        self._last_valid = (0, measured.copy())
         info = {
             "initial_range": los.range,
             "target_pos": self.target_state[:3].copy(),

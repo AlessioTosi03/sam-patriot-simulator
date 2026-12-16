@@ -37,7 +37,7 @@ patriot/cli.py      single command-line entry point
 run.py / run.cmd    launchers (work from any directory)
 tests/              unit, conformance and learned-policy tests
 models/             trained policies
-results/            evaluation outputs (CSV, JSON, PNG)
+results/            evaluation and V&V outputs (CSV, JSON, PNG)
 research/           design notes and the Gymnasium/RL log
 ```
 
@@ -105,3 +105,8 @@ For sensor-fault V&V, `PatriotInterceptionEnv(delay_steps=d, dropout_prob=p)`
 delays and holds only the measured channels `[0:10]`; INS channels stay current,
 faults are reported via `info["sensor_age_steps"]` and `info["sensor_held"]`, and
 seeded `reset()` clears the history.
+
+`python run.py vv --monte-carlo 200 --delay-steps 2 --dropout-prob 0.1` runs the
+campaign with injected faults and writes `results/vv_summary.json` (metrics,
+structural analysis, configuration) plus `results/vv_summary_episodes.csv` (one
+row per episode, including sensor age/held metrics).
