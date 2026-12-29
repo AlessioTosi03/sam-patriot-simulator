@@ -1,4 +1,4 @@
-# sam-patriot-simulator
+# V&V of an Anti-missile system Simulation
 My 3D interception simulator for a Patriot-style surface-to-air missile, with
 learned guidance and a verification & validation suite.
 
